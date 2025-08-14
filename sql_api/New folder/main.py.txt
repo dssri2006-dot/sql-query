@@ -1,0 +1,40 @@
+from fastapi import FastAPI, Query
+import sqlite3
+import pandas as pd
+import os
+
+app = FastAPI()
+
+# File names
+CSV_FILE = "data.csv"      # Your CSV file
+DB_FILE = "data.db"        # SQLite database file
+TABLE_NAME = "mytable"     # Table name in SQLite
+
+# Convert CSV to SQLite database if DB doesn't exist
+if not os.path.exists(DB_FILE) and os.path.exists(CSV_FILE):
+    df = pd.read_csv(CSV_FILE)
+    conn = sqlite3.connect(DB_FILE)
+    df.to_sql(TABLE_NAME, conn, if_exists="replace", index=False)
+    conn.close()
+
+# Function to run SQL queries
+def run_sql(sql):
+    conn = sqlite3.connect(DB_FILE)
+    df = pd.read_sql_query(sql, conn)
+    conn.close()
+    return df
+
+@app.get("/query")
+def query(sql: str = Query(..., description="Your SQL query")):
+    try:
+        df = run_sql(sql)
+        return df.to_dict(orient="records")
+    except Exception as e:
+        return {"error": str(e)}
+
+@app.get("/")
+def home():
+    return {
+        "message": "Use /query?sql=YOUR_SQL_QUERY to run queries",
+        "example": "/query?sql=SELECT%20*%20FROM%20mytable"
+    }
